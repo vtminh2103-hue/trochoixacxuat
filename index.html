@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trạm Trải Nghiệm Xác Suất - Rút Thẻ Ngẫu Nhiên</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Google Fonts: Be Vietnam Pro & VT323/Chakra Petch cho nút bấm và tiêu đề nổi bật -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800;900&family=Chakra+Petch:wght@700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --card-blue: #00A8FF;
+            --card-red: #FF3B30;
+            --box-gold: #C69C1E;
+            --box-tape: #7C3F11;
+            --btn-reset: #F6AD7B;
+        }
+
+        body {
+            font-family: 'Be Vietnam Pro', sans-serif;
+            /* Nền giao diện sáng màu xanh trời dịu mắt, tươi sáng */
+            background: radial-gradient(circle at 25% 25%, #e0f2fe 0%, #bae6fd 45%, #7dd3fc 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Hiệu ứng chữ viền trên nắp hộp giống thiết kế mẫu */
+        .box-title-red {
+            font-family: 'Chakra Petch', sans-serif;
+            color: #FF1E1E;
+            text-shadow: 
+                -1.5px -1.5px 0 #1e1b18,  
+                 1.5px -1.5px 0 #1e1b18,
+                -1.5px  1.5px 0 #1e1b18,
+                 1.5px  1.5px 0 #1e1b18,
+                 0px    3px   0 #1e1b18;
+            letter-spacing: 0.03em;
+        }
+
+        .box-title-blue {
+            font-family: 'Chakra Petch', sans-serif;
+            color: #0284c7;
+            text-shadow: 
+                -1.5px -1.5px 0 #1e1b18,  
+                 1.5px -1.5px 0 #1e1b18,
+                -1.5px  1.5px 0 #1e1b18,
+                 1.5px  1.5px 0 #1e1b18,
+                 0px    3px   0 #1e1b18;
+            letter-spacing: 0.03em;
+        }
+
+        /* Font chữ pixel/arcade cách điệu cho nút RESET */
+        .reset-font {
+            font-family: 'Chakra Petch', sans-serif;
+            letter-spacing: 0.1em;
+        }
+
+        /* Hiệu ứng thẻ lơ lửng nhấp nhô nhẹ nhàng trên hộp */
+        @keyframes floatCard {
+            0%, 100% {
+                transform: translate(-50%, 0px) rotate(24deg);
+            }
+            50% {
+                transform: translate(-50%, -14px) rotate(27deg);
+            }
+        }
+
+        /* Hiệu ứng thẻ bay từ trong hộp lên */
+        @keyframes popOutFromBox {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, 95px) scale(0.45) rotate(0deg);
+            }
+            65% {
+                opacity: 1;
+                transform: translate(-50%, -18px) scale(1.04) rotate(28deg);
+            }
+            100% {
+                opacity: 1;
+                transform: translate(-50%, 0px) scale(1) rotate(24deg);
+            }
+        }
+
+        .floating-card {
+            position: absolute;
+            left: 50%;
+            top: -135px;
+            width: 96px;
+            height: 132px;
+            border-radius: 16px;
+            border: 2.5px solid #1e293b;
+            box-shadow: 0 18px 30px -5px rgba(15, 23, 42, 0.28), inset 0 2px 6px rgba(255, 255, 255, 0.45);
+            z-index: 5;
+            pointer-events: none;
+            transition: background-color 0.25s ease;
+        }
+
+        .floating-card.animate-draw {
+            animation: 
+                popOutFromBox 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+                floatCard 2.6s ease-in-out 0.55s infinite;
+        }
+
+        /* Hiệu ứng rung lắc hộp khi click rút thẻ */
+        @keyframes boxShake {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            20% { transform: scale(0.97) rotate(-2deg); }
+            45% { transform: scale(1.03) rotate(2deg); }
+            70% { transform: scale(0.99) rotate(-1deg); }
+        }
+
+        .box-shaking {
+            animation: boxShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+        }
+
+        /* Chuyển đổi mượt mà của khung THẺ ĐÃ RÚT từ góc trái trên ra chính giữa màn hình */
+        #drawn-cards-panel {
+            transition: all 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+            z-index: 30;
+        }
+
+        /* Trạng thái bình thường: Góc trên bên trái */
+        .panel-corner {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            width: min(360px, 90vw);
+            padding: 16px 20px;
+            transform: translate(0, 0) scale(1);
+        }
+
+        /* Trạng thái tổng kết: Phóng to ở chính giữa màn hình */
+        .panel-center {
+            position: fixed;
+            top: 38%;
+            left: 50%;
+            width: min(540px, 92vw);
+            padding: 28px 32px;
+            transform: translate(-50%, -50%) scale(1.06);
+            box-shadow: 0 25px 50px -12px rgba(2, 132, 199, 0.28), 0 0 0 4px rgba(255, 255, 255, 0.8);
+        }
+
+        @media (max-width: 640px) {
+            .panel-corner {
+                top: 12px;
+                left: 12px;
+                width: calc(100vw - 24px);
+                padding: 12px 14px;
+            }
+            .panel-center {
+                top: 36%;
+                width: 92vw;
+                padding: 20px 16px;
+                transform: translate(-50%, -50%) scale(1);
+            }
+            .floating-card {
+                width: 80px;
+                height: 112px;
+                top: -115px;
+            }
+        }
+
+        /* Nút RESET cam đào giống thiết kế */
+        .btn-reset-custom {
+            background: linear-gradient(180deg, #F8B88B 0%, #F49E64 100%);
+            border: 2px solid #9a5b32;
+            box-shadow: 0 6px 0 #9a5b32, 0 12px 20px rgba(154, 91, 50, 0.25);
+            transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+        }
+
+        .btn-reset-custom:hover {
+            filter: brightness(1.04);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #9a5b32, 0 15px 24px rgba(154, 91, 50, 0.3);
+        }
+
+        .btn-reset-custom:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #9a5b32, 0 5px 10px rgba(154, 91, 50, 0.2);
+        }
+
+        /* Hiệu ứng xuất hiện phần tổng kết */
+        @keyframes fadeUpIn {
+            from {
+                opacity: 0;
+                transform: translate(-50%, 24px);
+            }
+            to {
+                opacity: 1;
+                transform: translate(-50%, 0);
+            }
+        }
+
+        .summary-footer-visible {
+            animation: fadeUpIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body class="relative min-h-screen flex flex-col justify-between overflow-hidden text-slate-800">
+
+    <!-- 1. KHUNG THẺ ĐÃ RÚT (Tự động phóng to ra chính giữa sau 3 lần rút) -->
+    <div id="drawn-cards-panel" class="panel-corner bg-white/95 backdrop-blur-md rounded-[26px] border-2 border-slate-400/80 shadow-xl">
+        <h2 id="panel-title" class="text-center font-extrabold text-[#0369a1] tracking-wide text-lg sm:text-xl mb-3 sm:mb-4 transition-all duration-500">
+            THẺ ĐÃ RÚT
+        </h2>
+        
+        <div class="grid grid-cols-3 gap-3 sm:gap-4">
+            <!-- Ô thẻ 1 -->
+            <div id="slot-1" class="aspect-[3/4] rounded-2xl border-2 border-sky-300 bg-white flex items-center justify-center text-xl sm:text-2xl font-bold text-slate-800 shadow-inner transition-all duration-300">
+                1
+            </div>
+            <!-- Ô thẻ 2 -->
+            <div id="slot-2" class="aspect-[3/4] rounded-2xl border-2 border-sky-300 bg-white flex items-center justify-center text-xl sm:text-2xl font-bold text-slate-800 shadow-inner transition-all duration-300">
+                2
+            </div>
+            <!-- Ô thẻ 3 -->
+            <div id="slot-3" class="aspect-[3/4] rounded-2xl border-2 border-sky-300 bg-white flex items-center justify-center text-xl sm:text-2xl font-bold text-slate-800 shadow-inner transition-all duration-300">
+                3
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. THÔNG TIN ĐIỂM SỐ & LƯỢT CÒN LẠI (Góc trên bên phải) -->
+    <div id="top-right-stats" class="fixed top-4 right-4 sm:top-7 sm:right-8 z-20 text-right transition-opacity duration-500 mt-[145px] sm:mt-0">
+        <div class="bg-white/80 backdrop-blur-md px-4 py-3 sm:px-6 sm:py-4 rounded-2xl border border-white shadow-lg">
+            <p class="text-base sm:text-2xl font-black text-slate-800 tracking-tight">
+                SỐ ĐIỂM HIỆN CÓ: <span id="current-score" class="text-sky-600">0</span>
+            </p>
+            <p class="text-base sm:text-2xl font-black text-slate-800 tracking-tight mt-1 sm:mt-2">
+                CÒN <span id="remaining-draws" class="text-[#FF2D20]">3/3</span> LƯỢT
+            </p>
+        </div>
+    </div>
+
+    <!-- 3. KHU VỰC TRUNG TÂM: CHIẾC HỘP RÚT THẺ & THẺ LƠ LỬNG -->
+    <main id="game-stage" class="flex-1 flex flex-col items-center justify-center px-4 pt-36 sm:pt-16 pb-6 transition-all duration-500">
+        
+        <!-- Container Hộp + Thẻ lơ lửng -->
+        <div class="relative flex flex-col items-center mt-16 sm:mt-20">
+            
+            <!-- Chiếc thẻ lơ lửng phía trên hộp (Giữ nguyên lơ lửng cho đến khi click rút tiếp) -->
+            <div id="floating-card" class="floating-card hidden flex items-center justify-center">
+                <div class="w-10 h-14 rounded-lg border-2 border-white/40 flex items-center justify-center">
+                    <span id="floating-card-label" class="text-white font-black text-lg drop-shadow"></span>
+                </div>
+            </div>
+
+            <!-- Hộp các-tông tương tác (SVG sắc nét mô phỏng đúng thiết kế) -->
+            <button id="mystery-box-btn" type="button" aria-label="Click để rút thẻ ngẫu nhiên"
+                class="group relative focus:outline-none cursor-pointer transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98]">
+                
+                <!-- Đồ họa SVG chiếc hộp vàng nâu có nắp mở và băng dính nâu -->
+                <svg id="box-svg" class="w-[300px] sm:w-[410px] h-auto drop-shadow-[0_18px_24px_rgba(15,23,42,0.22)]" viewBox="0 0 420 270" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Miệng hộp tối màu bên trong (tạo chiều sâu để thẻ bay lên) -->
+                    <polygon points="88,45 332,45 352,70 68,70" fill="#5c3a08" stroke="#1e1b18" stroke-width="2.5"/>
+                    
+                    <!-- Thân hộp chính -->
+                    <rect x="85" y="135" width="250" height="125" fill="#C69C1E" stroke="#1e1b18" stroke-width="2.5"/>
+                    
+                    <!-- Băng dính nâu dọc giữa thân hộp -->
+                    <rect x="195" y="135" width="30" height="125" fill="#7C3F11"/>
+                    
+                    <!-- Cánh nắp bên trái -->
+                    <polygon points="88,45 32,145 85,122" fill="#B58B16" stroke="#1e1b18" stroke-width="2.5" stroke-linejoin="round"/>
+                    
+                    <!-- Cánh nắp bên phải -->
+                    <polygon points="332,45 388,145 335,122" fill="#B58B16" stroke="#1e1b18" stroke-width="2.5" stroke-linejoin="round"/>
+                    
+                    <!-- Nắp hộp mặt trước nghiêng -->
+                    <polygon points="88,45 332,45 358,140 62,140" fill="#CFA322" stroke="#1e1b18" stroke-width="2.5" stroke-linejoin="round"/>
+                    
+                    <!-- Hiệu ứng ánh sáng nhẹ trên nắp hộp -->
+                    <polygon points="92,48 328,48 334,62 86,62" fill="#e2b93b" opacity="0.55"/>
+                </svg>
+
+                <!-- Dòng chữ trên nắp hộp -->
+                <div class="absolute inset-x-0 top-[23%] sm:top-[24%] flex flex-col items-center justify-center pointer-events-none px-4">
+                    <span class="box-title-red text-xl sm:text-[28px] font-black leading-tight tracking-wide uppercase">
+                        CLICK ĐỂ RÚT THẺ
+                    </span>
+                    <span class="box-title-blue text-xl sm:text-[28px] font-black leading-tight tracking-wide uppercase mt-0.5">
+                        NGẪU NHIÊN
+                    </span>
+                </div>
+
+                <!-- Gợi ý nhỏ khi hover -->
+                <span id="box-hint" class="mt-2 inline-block text-xs sm:text-sm font-semibold text-sky-900/75 bg-white/70 px-3 py-1 rounded-full backdrop-blur-sm transition-opacity">
+                    Nhấn vào hộp để rút thẻ (2 Đỏ • 3 Xanh lam)
+                </span>
+            </button>
+
+            <!-- Nút RESET phía dưới hộp -->
+            <div class="mt-5 sm:mt-6">
+                <button id="reset-btn-main" type="button"
+                    class="btn-reset-custom reset-font text-white text-2xl sm:text-3xl font-bold px-10 sm:px-12 py-2.5 sm:py-3 rounded-2xl cursor-pointer">
+                    RESET
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 4. PHẦN TỔNG KẾT HIỂN THỊ Ở GIỮA SAU 3 LẦN RÚT -->
+    <div id="summary-footer" class="hidden fixed left-1/2 top-[62%] sm:top-[63%] -translate-x-1/2 w-full max-w-xl px-4 text-center z-30">
+        <!-- Dòng điểm số lớn nổi bật -->
+        <div class="mb-2">
+            <h2 class="text-3xl sm:text-5xl font-black text-slate-900 drop-shadow-[0_2px_10px_rgba(255,255,255,0.9)] tracking-tight uppercase">
+                ĐIỂM SỐ CỦA BẠN: <span id="final-score-value" class="text-[#FF2D20]">0</span>
+            </h2>
+        </div>
+
+        <!-- Huy hiệu đánh giá kết quả theo quy ước (Thành công nếu >= 2 thẻ đỏ) -->
+        <div id="result-badge" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm sm:text-base font-bold mb-6 shadow-sm">
+            <!-- Nội dung cập nhật bằng JS -->
+        </div>
+
+        <!-- Nút RESET ở chính giữa -->
+        <div class="flex flex-col items-center">
+            <button id="reset-btn-summary" type="button"
+                class="btn-reset-custom reset-font text-white text-2xl sm:text-4xl font-bold px-12 sm:px-14 py-3 sm:py-3.5 rounded-2xl cursor-pointer">
+                RESET
+            </button>
+            <p class="mt-3 text-sm sm:text-base font-extrabold text-slate-800 tracking-wide uppercase">
+                NHẤN RESET ĐỂ RÚT LẠI TỪ ĐẦU
+            </p>
+        </div>
+    </div>
+
+    <!-- 5. THANH CÔNG CỤ GÓC DƯỚI (Xem luật chơi & Bật/tắt âm thanh) -->
+    <div class="fixed bottom-4 right-4 z-40 flex items-center gap-2.5">
+        <!-- Nút bật/tắt âm thanh -->
+        <button id="sound-toggle-btn" type="button" title="Bật/Tắt âm thanh"
+            class="bg-white/90 hover:bg-white text-slate-700 p-3 rounded-2xl border border-sky-200 shadow-md transition-all cursor-pointer flex items-center justify-center">
+            <!-- Icon Loa Bật -->
+            <svg id="icon-sound-on" class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+            </svg>
+            <!-- Icon Loa Tắt -->
+            <svg id="icon-sound-off" class="w-5 h-5 text-slate-400 hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
+            </svg>
+        </button>
+
+        <!-- Nút mở bảng Luật thưởng & Quy ước -->
+        <button id="rules-btn" type="button"
+            class="bg-white/95 hover:bg-white text-sky-800 font-bold text-xs sm:text-sm px-4 py-3 rounded-2xl border border-sky-200 shadow-md transition-all cursor-pointer flex items-center gap-2">
+            <svg class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 16v-4M12 8h.01"></path>
+            </svg>
+            <span>Luật thưởng & Quy ước</span>
+        </button>
+    </div>
+
+    <!-- 6. MODAL BẢNG LUẬT THƯỞNG & QUY ƯỚC (Theo đúng đề bài) -->
+    <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border border-sky-100 animate-[fadeUpIn_0.25s_ease-out]">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                <h3 class="text-lg sm:text-xl font-black text-sky-900">
+                    I. Tình huống và quy ước
+                </h3>
+                <button id="close-rules-btn" type="button" class="text-slate-400 hover:text-slate-700 p-1.5 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="space-y-3 text-sm sm:text-[15px] text-slate-700 leading-relaxed">
+                <p>
+                    • Dùng <strong>05 thẻ</strong> cùng kích thước, chất liệu: 
+                    <span class="inline-flex items-center gap-1 font-bold text-[#FF3B30]">
+                        <span class="w-3 h-3 rounded-sm bg-[#FF3B30] inline-block"></span> 02 thẻ đỏ
+                    </span> và 
+                    <span class="inline-flex items-center gap-1 font-bold text-[#00A8FF]">
+                        <span class="w-3 h-3 rounded-sm bg-[#00A8FF] inline-block"></span> 03 thẻ xanh lam
+                    </span> đặt trong hộp kín.
+                </p>
+                <p>
+                    • Mỗi lượt chơi rút lần lượt <strong>03 lần</strong>. Sau mỗi lần rút, ghi màu, <strong>trả thẻ vào hộp và trộn đều</strong> trước khi rút tiếp (các lần rút độc lập, xác suất rút thẻ đỏ là <span class="font-bold text-slate-900">2/5</span>, thẻ xanh lam là <span class="font-bold text-slate-900">3/5</span>).
+                </p>
+                <p>
+                    • Gọi <strong>X</strong> là số lần rút được thẻ đỏ trong một lượt; <strong>Y</strong> là số điểm thưởng nhận được trong lượt đó:
+                </p>
+
+                <!-- Bảng luật thưởng -->
+                <div class="overflow-hidden rounded-2xl border border-slate-200 my-2">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-sky-50 text-sky-950 font-bold border-b border-slate-200">
+                                <th class="py-2.5 px-4 border-r border-slate-200">Số lần rút được thẻ đỏ X</th>
+                                <th class="py-2.5 px-4">Điểm thưởng Y</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 font-medium">
+                            <tr>
+                                <td class="py-2.5 px-4 border-r border-slate-200">0 hoặc 1</td>
+                                <td class="py-2.5 px-4 font-bold text-slate-600">0 điểm</td>
+                            </tr>
+                            <tr class="bg-amber-50/40">
+                                <td class="py-2.5 px-4 border-r border-slate-200">2</td>
+                                <td class="py-2.5 px-4 font-bold text-sky-700">2 điểm</td>
+                            </tr>
+                            <tr class="bg-rose-50/40">
+                                <td class="py-2.5 px-4 border-r border-slate-200">3</td>
+                                <td class="py-2.5 px-4 font-bold text-[#FF3B30]">5 điểm</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <p class="bg-sky-50 text-sky-900 font-bold px-4 py-2.5 rounded-xl border border-sky-200/80">
+                    ★ Một lượt được gọi là “thành công” khi rút được thẻ đỏ ít nhất 02 lần.
+                </p>
+            </div>
+
+            <div class="mt-5 text-right">
+                <button id="confirm-rules-btn" type="button"
+                    class="bg-sky-600 hover:bg-sky-700 text-white font-bold px-6 py-2.5 rounded-xl shadow transition-colors cursor-pointer">
+                    Đã hiểu, tiếp tục chơi
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * MÔ PHỎNG TRÒ CHƠI RÚT THẺ XÁC SUẤT TOÁN HỌC
+         * - Hộp gồm 5 thẻ: 2 Đỏ ('red'), 3 Xanh lam ('blue')
+         * - Rút có hoàn lại 3 lần độc lập
+         * - X = số thẻ đỏ: 0 hoặc 1 -> 0đ; 2 -> 2đ; 3 -> 5đ
+         */
+
+        // Trạng thái trò chơi
+        const MAX_DRAWS = 3;
+        let drawnCards = [];         // Mảng lưu kết quả các lần rút: 'red' | 'blue'
+        let isTransitioning = false; // Khóa thao tác trong lúc đang chuyển sang màn tổng kết
+        let soundEnabled = true;     // Trạng thái âm thanh
+
+        // Tham chiếu các phần tử DOM
+        const mysteryBoxBtn = document.getElementById('mystery-box-btn');
+        const boxSvg = document.getElementById('box-svg');
+        const boxHint = document.getElementById('box-hint');
+        const floatingCard = document.getElementById('floating-card');
+        const floatingCardLabel = document.getElementById('floating-card-label');
+
+        const drawnCardsPanel = document.getElementById('drawn-cards-panel');
+        const panelTitle = document.getElementById('panel-title');
+        const slots = [
+            document.getElementById('slot-1'),
+            document.getElementById('slot-2'),
+            document.getElementById('slot-3')
+        ];
+
+        const topRightStats = document.getElementById('top-right-stats');
+        const currentScoreEl = document.getElementById('current-score');
+        const remainingDrawsEl = document.getElementById('remaining-draws');
+
+        const gameStage = document.getElementById('game-stage');
+        const summaryFooter = document.getElementById('summary-footer');
+        const finalScoreValue = document.getElementById('final-score-value');
+        const resultBadge = document.getElementById('result-badge');
+
+        const resetBtnMain = document.getElementById('reset-btn-main');
+        const resetBtnSummary = document.getElementById('reset-btn-summary');
+
+        const rulesBtn = document.getElementById('rules-btn');
+        const rulesModal = document.getElementById('rules-modal');
+        const closeRulesBtn = document.getElementById('close-rules-btn');
+        const confirmRulesBtn = document.getElementById('confirm-rules-btn');
+
+        const soundToggleBtn = document.getElementById('sound-toggle-btn');
+        const iconSoundOn = document.getElementById('icon-sound-on');
+        const iconSoundOff = document.getElementById('icon-sound-off');
+
+        let summaryTimeout = null;
+
+        // ==========================================
+        // HỆ THỐNG ÂM THANH TỔNG HỢP (WEB AUDIO API)
+        // ==========================================
+        const AudioEngine = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            },
+            playDraw(color) {
+                if (!soundEnabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                // Thẻ đỏ có âm cao hơn, thẻ xanh lam có âm trầm ấm hơn
+                osc.type = 'triangle';
+                const startFreq = color === 'red' ? 520 : 390;
+                const endFreq = color === 'red' ? 780 : 580;
+
+                osc.frequency.setValueAtTime(startFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.16);
+
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.23);
+            },
+            playSummary(score) {
+                if (!soundEnabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                // Giai điệu vui tươi nếu có điểm (>= 2đ), nhẹ nhàng nếu 0đ
+                const notes = score > 0 ? [523.25, 659.25, 783.99, 1046.50] : [440, 392, 349.23];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = score > 0 ? 'sine' : 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+
+                    gain.gain.setValueAtTime(0.18, now + idx * 0.11);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.11 + 0.28);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now + idx * 0.11);
+                    osc.stop(now + idx * 0.11 + 0.3);
+                });
+            },
+            playReset() {
+                if (!soundEnabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(480, now);
+                osc.frequency.exponentialRampToValueAtTime(260, now + 0.15);
+
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.17);
+            }
+        };
+
+        // ==========================================
+        // LOGIC TÍNH XÁC SUẤT & ĐIỂM THƯỞNG
+        // ==========================================
+
+        /**
+         * Rút ngẫu nhiên 1 thẻ từ hộp gồm 2 thẻ đỏ và 3 thẻ xanh lam (có hoàn lại)
+         * Xác suất: Đỏ = 2/5 (0.4), Xanh lam = 3/5 (0.6)
+         */
+        function drawRandomCardFromBox() {
+            const box = ['red', 'red', 'blue', 'blue', 'blue'];
+            const randomIndex = Math.floor(Math.random() * box.length);
+            return box[randomIndex];
+        }
+
+        /**
+         * Tính điểm Y dựa trên số thẻ đỏ X đã rút
+         */
+        function calculateScore(redCount) {
+            if (redCount === 3) return 5;
+            if (redCount === 2) return 2;
+            return 0; // 0 hoặc 1 thẻ đỏ -> 0 điểm
+        }
+
+        // ==========================================
+        // CẬP NHẬT GIAO DIỆN & HIỆU ỨNG
+        // ==========================================
+
+        /**
+         * Hiển thị chiếc thẻ lơ lửng trên miệng hộp
+         * Giữ nguyên trạng thái lơ lửng cho đến khi người chơi click rút tiếp
+         */
+        function showFloatingCard(color, drawNumber) {
+            // Reset animation để chạy lại mượt mà mỗi lần rút
+            floatingCard.classList.remove('hidden', 'animate-draw');
+            void floatingCard.offsetWidth; // Trigger reflow
+
+            if (color === 'red') {
+                floatingCard.style.backgroundColor = '#FF3B30';
+                floatingCardLabel.textContent = 'ĐỎ';
+            } else {
+                floatingCard.style.backgroundColor = '#00A8FF';
+                floatingCardLabel.textContent = 'XANH';
+            }
+
+            floatingCard.classList.add('animate-draw');
+        }
+
+        /**
+         * Tô màu ô thẻ đã rút ở khung "THẺ ĐÃ RÚT"
+         */
+        function updateDrawnSlot(index, color) {
+            const slotEl = slots[index];
+            if (!slotEl) return;
+
+            slotEl.classList.remove('bg-white', 'border-sky-300', 'text-slate-800');
+            if (color === 'red') {
+                slotEl.style.backgroundColor = '#FF3B30';
+                slotEl.style.borderColor = '#dc2626';
+                slotEl.style.color = '#111827';
+            } else {
+                slotEl.style.backgroundColor = '#00A8FF';
+                slotEl.style.borderColor = '#0284c7';
+                slotEl.style.color = '#111827';
+            }
+        }
+
+        /**
+         * Xử lý sự kiện khi người dùng click vào hộp để rút thẻ
+         */
+        function handleDrawCard() {
+            if (isTransitioning || drawnCards.length >= MAX_DRAWS) return;
+
+            // 1. Hiệu ứng rung hộp
+            boxSvg.classList.remove('box-shaking');
+            void boxSvg.offsetWidth;
+            boxSvg.classList.add('box-shaking');
+
+            // 2. Rút thẻ ngẫu nhiên theo đúng phân phối (2 đỏ, 3 xanh lam)
+            const drawnColor = drawRandomCardFromBox();
+            drawnCards.push(drawnColor);
+
+            const drawIndex = drawnCards.length - 1;
+            const remaining = MAX_DRAWS - drawnCards.length;
+            const redCount = drawnCards.filter(c => c === 'red').length;
+            const currentScore = calculateScore(redCount);
+
+            // 3. Phát âm thanh & hiển thị thẻ lơ lửng trên hộp
+            AudioEngine.playDraw(drawnColor);
+            showFloatingCard(drawnColor, drawnCards.length);
+
+            // 4. Cập nhật khung "THẺ ĐÃ RÚT" và bảng điểm góc phải
+            updateDrawnSlot(drawIndex, drawnColor);
+            currentScoreEl.textContent = currentScore;
+            remainingDrawsEl.textContent = `${remaining}/${MAX_DRAWS}`;
+
+            if (remaining > 0) {
+                boxHint.textContent = `Thẻ lần ${drawnCards.length} đang lơ lửng — Click hộp để rút tiếp!`;
+            } else {
+                // Đã hoàn thành đủ 3 lần rút -> Khóa click và tự động phóng to kết quả ra giữa sau 1.35s
+                isTransitioning = true;
+                boxHint.textContent = 'Đã hoàn thành 3 lần rút! Đang tổng kết điểm...';
+                
+                summaryTimeout = setTimeout(() => {
+                    transitionToCenterSummary(currentScore, redCount);
+                }, 1350);
+            }
+        }
+
+        /**
+         * Tự động phóng to khung THẺ ĐÃ RÚT lên chính giữa màn hình sau 3 lần rút
+         */
+        function transitionToCenterSummary(finalScore, redCount) {
+            // Ẩn hộp rút thẻ và bảng thông số góc phải
+            gameStage.classList.add('opacity-0', 'pointer-events-none', 'scale-95');
+            topRightStats.classList.add('opacity-0', 'pointer-events-none');
+
+            // Di chuyển và phóng to khung "THẺ ĐÃ RÚT" ra chính giữa màn hình
+            drawnCardsPanel.classList.remove('panel-corner');
+            drawnCardsPanel.classList.add('panel-center');
+            panelTitle.classList.remove('text-lg', 'sm:text-xl');
+            panelTitle.classList.add('text-2xl', 'sm:text-3xl', 'mb-5');
+
+            // Cập nhật điểm số & trạng thái "Thành công" theo quy ước đề bài
+            finalScoreValue.textContent = finalScore;
+            if (redCount >= 2) {
+                resultBadge.className = 'inline-flex items-center gap-2 px-5 py-1.5 rounded-full text-sm sm:text-base font-extrabold mb-6 shadow-sm bg-emerald-100 text-emerald-800 border border-emerald-300';
+                resultBadge.innerHTML = `<span>🎉 LƯỢT CHƠI THÀNH CÔNG! (Rút được ${redCount}/3 thẻ đỏ)</span>`;
+            } else {
+                resultBadge.className = 'inline-flex items-center gap-2 px-5 py-1.5 rounded-full text-sm sm:text-base font-bold mb-6 shadow-sm bg-white/90 text-slate-700 border border-slate-200';
+                resultBadge.innerHTML = `<span>Rút được ${redCount}/3 thẻ đỏ (Cần ít nhất 2 thẻ đỏ để có điểm)</span>`;
+            }
+
+            // Hiển thị khối "ĐIỂM SỐ CỦA BẠN" và nút RESET ở chính giữa
+            summaryFooter.classList.remove('hidden');
+            summaryFooter.classList.add('summary-footer-visible');
+
+            AudioEngine.playSummary(finalScore);
+            isTransitioning = false;
+        }
+
+        /**
+         * Reset toàn bộ trò chơi về ban đầu để tiếp tục thêm 3 lượt rút mới
+         */
+        function resetGame() {
+            if (summaryTimeout) {
+                clearTimeout(summaryTimeout);
+                summaryTimeout = null;
+            }
+
+            AudioEngine.playReset();
+            drawnCards = [];
+            isTransitioning = false;
+
+            // 1. Ẩn thẻ lơ lửng trên hộp
+            floatingCard.classList.add('hidden');
+            floatingCard.classList.remove('animate-draw');
+
+            // 2. Đưa khung "THẺ ĐÃ RÚT" từ chính giữa thu nhỏ về góc trên bên trái
+            drawnCardsPanel.classList.remove('panel-center');
+            drawnCardsPanel.classList.add('panel-corner');
+            panelTitle.classList.remove('text-2xl', 'sm:text-3xl', 'mb-5');
+            panelTitle.classList.add('text-lg', 'sm:text-xl');
+
+            // 3. Đặt lại 3 ô thẻ về nền trắng đánh số 1, 2, 3
+            slots.forEach((slot, idx) => {
+                slot.style.backgroundColor = '';
+                slot.style.borderColor = '';
+                slot.style.color = '';
+                slot.className = 'aspect-[3/4] rounded-2xl border-2 border-sky-300 bg-white flex items-center justify-center text-xl sm:text-2xl font-bold text-slate-800 shadow-inner transition-all duration-300';
+                slot.textContent = idx + 1;
+            });
+
+            // 4. Đặt lại điểm số và số lượt còn lại
+            currentScoreEl.textContent = '0';
+            remainingDrawsEl.textContent = `${MAX_DRAWS}/${MAX_DRAWS}`;
+            boxHint.textContent = 'Nhấn vào hộp để rút thẻ (2 Đỏ • 3 Xanh lam)';
+
+            // 5. Ẩn màn hình tổng kết và hiện lại hộp rút thẻ
+            summaryFooter.classList.add('hidden');
+            summaryFooter.classList.remove('summary-footer-visible');
+
+            gameStage.classList.remove('opacity-0', 'pointer-events-none', 'scale-95');
+            topRightStats.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        // ==========================================
+        // GẮN SỰ KIỆN TƯƠNG TÁC
+        // ==========================================
+        mysteryBoxBtn.addEventListener('click', handleDrawCard);
+        resetBtnMain.addEventListener('click', resetGame);
+        resetBtnSummary.addEventListener('click', resetGame);
+
+        // Điều khiển bật/tắt âm thanh
+        soundToggleBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            iconSoundOn.classList.toggle('hidden', !soundEnabled);
+            iconSoundOff.classList.toggle('hidden', soundEnabled);
+        });
+
+        // Điều khiển Modal Luật thưởng & Quy ước
+        rulesBtn.addEventListener('click', () => {
+            rulesModal.classList.remove('hidden');
+        });
+        closeRulesBtn.addEventListener('click', () => {
+            rulesModal.classList.add('hidden');
+        });
+        confirmRulesBtn.addEventListener('click', () => {
+            rulesModal.classList.add('hidden');
+        });
+        rulesModal.addEventListener('click', (e) => {
+            if (e.target === rulesModal) {
+                rulesModal.classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
